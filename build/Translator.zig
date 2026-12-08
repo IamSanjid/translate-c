@@ -75,14 +75,14 @@ pub const Options = struct {
     /// 0: any trailing array, 1: size [0]/[1]/[], 2: size [0]/[] (default), 3: [] only.
     strict_flex_arrays: ?enum { @"0", @"1", @"2", @"3" } = null,
     /// Override `char` signedness both in the C frontend and in translate-c.
-    char_signedness: ?std.builtin.Signedness = null,
+    char_signedness: ?std.builtin.Signedness = .unsigned,
     libc_file: ?std.Build.LazyPath = null,
     /// Extra arguments passed to Aro
     extra_args: []const []const u8 = &.{},
 };
 
-pub fn init(translate_c_dep: *Build.Dependency, options: Options) Translator {
-    return initInner(translate_c_dep.builder, .{
+pub fn init(b: *Build, translate_c_dep: *Build.Dependency, options: Options) Translator {
+    return initInner(b, .{
         .exe = translate_c_dep.artifact("translate-c"),
         .aro_resource_dir = translate_c_dep.namedLazyPath("aro_resource_dir"),
         .c_builtins = translate_c_dep.module("c_builtins"),

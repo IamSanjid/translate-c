@@ -107,9 +107,9 @@ global_scope: *Scope.Root,
 mangle_count: u32 = 0,
 
 /// Typedef decl to translated decl identifier.
-typedef_decls: std.AutoArrayHashMapUnmanaged(Node.Index, []const u8) = .empty,
+typedef_decls: std.array_hash_map.Auto(Node.Index, []const u8) = .empty,
 /// Enum, struct and union type to translated decl identifier.
-container_types: std.AutoArrayHashMapUnmanaged(QualType, []const u8) = .empty,
+container_types: std.array_hash_map.Auto(QualType, []const u8) = .empty,
 /// Table of record decls that have been demoted to opaques.
 opaque_demotes: std.HashMapUnmanaged(QualType, void, QualTypeHashContext, std.hash_map.default_max_load_percentage) = .empty,
 /// Table of unnamed enums and records that are child types of typedefs.
@@ -126,7 +126,7 @@ anonymous_record_field_names: std.HashMapUnmanaged(
 /// a list of names that we found by visiting all the top level decls without
 /// translating them. The other maps are updated as we translate; this one is updated
 /// up front in a pre-processing step.
-global_names: std.StringArrayHashMapUnmanaged(void) = .empty,
+global_names: std.array_hash_map.String(void) = .empty,
 
 /// This is similar to `global_names`, but contains names which we would
 /// *like* to use, but do not strictly *have* to if they are unavailable.
@@ -135,11 +135,11 @@ global_names: std.StringArrayHashMapUnmanaged(void) = .empty,
 /// may be mangled.
 /// This is distinct from `global_names` so we can detect at a type
 /// declaration whether or not the name is available.
-weak_global_names: std.StringArrayHashMapUnmanaged(void) = .empty,
+weak_global_names: std.array_hash_map.String(void) = .empty,
 
 /// Set of identifiers known to refer to typedef declarations.
 /// Used when parsing macros.
-typedefs: std.StringArrayHashMapUnmanaged(void) = .empty,
+typedefs: std.array_hash_map.String(void) = .empty,
 
 /// The lhs lval of a compound assignment expression.
 compound_assign_dummy: ?ZigNode = null,
@@ -2433,6 +2433,9 @@ fn transExpr(t: *Translator, scope: *Scope, expr: Node.Index, used: ResultUsed) 
 
         .builtin_convertvector => |convertvector| try t.transConvertvectorExpr(scope, convertvector),
         .builtin_shufflevector => |shufflevector| try t.transShufflevectorExpr(scope, shufflevector),
+        .builtin_shuffle => |shuffle| {
+            return t.fail(error.UnsupportedTranslation, shuffle.builtin_tok, "TODO __builtin_shuffle", .{});
+        },
 
         .builtin_va_arg_pack, .builtin_va_arg_pack_len => |va_arg_pack| {
             return t.fail(error.UnsupportedTranslation, va_arg_pack.builtin_tok, "TODO va arg pack", .{});
@@ -3346,15 +3349,16 @@ fn transArrayAccess(t: *Translator, scope: *Scope, array_access: Node.ArrayAcces
 
     const base_node = opt_base orelse try t.transExpr(scope, base, .used_non_bool);
     const index = index: {
-        const index = try t.transExpr(scope, array_access.index, .coerced_non_bool);
         if (vec_base and !t.tree.value_map.contains(array_access.index)) {
             // Runtime vector index
+            const index = try t.transExpr(scope, array_access.index, .coerced_non_bool);
             return t.createHelperCallNode(.vectorIndexLoad, &.{ base_node, index });
         }
 
         const index_qt = array_access.index.qt(t.tree);
         const maybe_bigger_than_usize = type: switch (index_qt.base(t.comp).type) {
             .bool => {
+                const index = try t.transExpr(scope, array_access.index, .coerced_non_bool);
                 break :index try ZigTag.int_from_bool.create(t.arena, index);
             },
             .int => |int| switch (int) {
@@ -3372,7 +3376,9 @@ fn transArrayAccess(t: *Translator, scope: *Scope, array_access: Node.ArrayAcces
             false;
         const is_signed = t.signedness(index_qt) == .signed;
 
-        if (is_signed and !is_nonnegative_int_literal) {
+        const sign_extend = is_signed and !is_nonnegative_int_literal;
+        const index = try t.transExpr(scope, array_access.index, if (sign_extend or maybe_bigger_than_usize) .used_non_bool else .coerced_non_bool);
+        if (sign_extend) {
             // First cast to `isize` to get proper sign extension and
             // then @bitCast to `usize` to satisfy the compiler.
             const index_isize = try ZigTag.as.create(t.arena, .{
@@ -3696,7 +3702,10 @@ fn transStringLiteral(
     used: ResultUsed,
 ) TransError!ZigNode {
     switch (literal.kind) {
-        .ascii => return t.transNarrowStringLiteral(expr, literal, .char, used, .in_type),
+        .ascii => {
+            const elem_type = try t.transType(scope, literal.qt.childType(t.comp), literal.literal_tok);
+            return t.transNarrowStringLiteral(expr, literal, elem_type, used, .in_type);
+        },
         .utf8 => return t.transNarrowStringLiteral(expr, literal, .u8, used, .in_type),
         .utf16, .utf32, .wide => {
             const array_type = try t.transType(scope, literal.qt, literal.literal_tok);

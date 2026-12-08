@@ -54,7 +54,7 @@ pub fn lowerCases(
         break :targets &targets_buf;
     };
 
-    var dir = b.root.openDir(io, "test/cases", .{ .iterate = true }) catch |err| {
+    var dir = b.package.root.openDir(io, "test/cases", .{ .iterate = true }) catch |err| {
         const fail_step = b.addFail(b.fmt("unable to open test/cases: {s}", .{@errorName(err)}));
         test_translate_step.dependOn(&fail_step.step);
         test_run_translated_step.dependOn(&fail_step.step);
@@ -69,7 +69,7 @@ pub fn lowerCases(
         if (entry.kind != .file) continue;
         const case = caseFromFile(b, entry) catch |err|
             std.debug.panic("failed to process case '{s}': {s}", .{ entry.path, @errorName(err) });
-        b.dependOnFileContents(b.graph.cwdRelativePath(b.pathJoin(&.{ "test/cases", entry.path })));
+        b.dependOnFileContents(b.path(b.pathJoin(&.{ "test/cases", entry.path })));
 
         if (test_filters.len > 0) {
             for (test_filters) |filter| {
@@ -94,6 +94,7 @@ pub fn lowerCases(
                 .c_source_file = source_file,
                 .target = case_target,
                 .optimize = optimize,
+                .char_signedness = null,
             };
 
             var args_array: std.ArrayList([]const u8) = .empty;
