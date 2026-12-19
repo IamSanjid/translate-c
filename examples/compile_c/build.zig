@@ -11,7 +11,7 @@ pub fn build(b: *std.Build) !void {
     const translate_c = b.dependency("translate_c", .{});
 
     // Create a step to translate `main.c`. This also creates a Zig module from the output.
-    const trans: Translator = .init(translate_c, .{
+    const trans: Translator = .init(b, translate_c, .{
         .c_source_file = b.path("main.c"),
         .target = target,
         .optimize = optimize,
@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) !void {
     // We have two executables. Run them both, and test that they do what we expect.
 
     const test_step = b.step("test", "Build and test both executables");
-    b.default_step = test_step;
+    b.setDefaultStep(test_step);
 
     // Windows libc changes stdout newlines to CRLF by default.
     const newline: []const u8 = if (target.result.os.tag == .windows) "\r\n" else "\n";

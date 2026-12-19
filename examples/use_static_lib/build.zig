@@ -15,7 +15,7 @@ pub fn build(b: *std.Build) !void {
 
     // Create a `Translator` for C source code which `#include`s the needed headers.
     // If necessary, it could also include different headers, define macros, etc.
-    const trans_libfoo: Translator = .init(translate_c, .{
+    const trans_libfoo: Translator = .init(b, translate_c, .{
         .c_source_file = b.addWriteFiles().add("c.h",
             \\#include <foo/add.h>
             \\#include <foo/print.h>
@@ -28,6 +28,10 @@ pub fn build(b: *std.Build) !void {
     // library.
     trans_libfoo.linkLibrary(libfoo);
 
+    // This adds the translated module to this packages's module set. We could
+    // alternatively access the `.mod` field directly to keep it private.
+    const trans_libfoo_mod = trans_libfoo.addModule(b, "libfoo");
+
     // We've now exposed `libfoo` as a Zig module! We can set up a compilation for a normal
     // Zig executable, include the generated module `trans_libfoo.mod`, and everything will
     // work. Let's check that `main.zig` works as expected.
@@ -37,14 +41,14 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = optimize,
     });
-    main_mod.addImport("foo", trans_libfoo.mod);
+    main_mod.addImport("foo", trans_libfoo_mod);
     const main_exe = b.addExecutable(.{
         .name = "main",
         .root_module = main_mod,
     });
 
     const test_step = b.step("test", "Build and test the executable");
-    b.default_step = test_step;
+    b.setDefaultStep(test_step);
 
     // Windows libc changes stdout newlines to CRLF by default.
     const newline: []const u8 = if (target.result.os.tag == .windows) "\r\n" else "\n";

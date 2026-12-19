@@ -1,16 +1,16 @@
 .{
     .name = .translate_c,
 
-    .version = "3.0.0-dev.2",
+    .version = "3.0.0-dev.5",
 
     .fingerprint = 0x1c84f6455a54f043, // Changing this has security and trust implications.
 
-    .minimum_zig_version = "0.18.0-dev.1612+65d12cada",
+    .minimum_zig_version = "0.18.0-dev.1813+f034c7617",
 
     .dependencies = .{
         .aro = .{
-            .url = "git+https://github.com/IamSanjid/arocc.git?ref=zig-master#089b6b3930f7ac2a26c8f229621fdb49153bda58",
-            .hash = "aro-0.1.0-dev-JSD1QqvlOQAJd9dQ72wI6yHhxBWS8i94oicQaMPOIbY1",
+            .url = "git+https://github.com/IamSanjid/arocc.git?ref=zig-master#3c0392bb43ff3387d671e830bab10fd2478335ca",
+            .hash = "aro-0.1.0-dev-JSD1Qh4eOgARQ4X3xOK3d2IvF4xi0dXsgDORvslLnIrN",
         },
     },
 

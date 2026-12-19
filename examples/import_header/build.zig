@@ -11,7 +11,7 @@ pub fn build(b: *std.Build) !void {
     const translate_c = b.dependency("translate_c", .{});
 
     // Create a step to translate `header.h`. This also creates a Zig module from the output.
-    const header: Translator = .init(translate_c, .{
+    const header: Translator = .init(b, translate_c, .{
         .c_source_file = b.path("header.h"),
         .target = target,
         .optimize = optimize,
@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) !void {
     // Lastly, build and run that test.
 
     const test_step = b.step("test", "Build and run the test");
-    b.default_step = test_step;
+    b.setDefaultStep(test_step);
 
     const test_exe = b.addTest(.{ .root_module = test_module });
     const run_test = b.addRunArtifact(test_exe);
